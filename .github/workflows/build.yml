@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -104,71 +104,57 @@ jobs:
           import android.widget.Button;
           import android.widget.EditText;
           import android.widget.LinearLayout;
-          import android.view.ViewGroup;
           import android.graphics.Color;
 
           public class MainActivity extends Activity {
-              WebView web;
-              EditText address;
-
               @Override
               public void onCreate(Bundle state) {
                   super.onCreate(state);
 
                   LinearLayout layout = new LinearLayout(this);
-                  layout.setOrientation(LinearLayout.VERTICAL);
-                  layout.setPadding(16, 16, 16, 16);
+                  layout.setOrientation(1);
+                  layout.setPadding(16,16,16,16);
                   layout.setBackgroundColor(Color.WHITE);
 
-                  address = new EditText(this);
+                  EditText address = new EditText(this);
                   address.setSingleLine(true);
-                  address.setHint("Alamat dashboard, contoh http://100.x.x.x:3000");
-                  layout.addView(address, new LinearLayout.LayoutParams(
-                      -1, -2
-                  ));
+                  address.setHint("Alamat dashboard Tailscale");
+                  layout.addView(address);
 
                   Button connect = new Button(this);
-                  connect.setText("HUBUNGKAN KE DASHBOARD");
+                  connect.setText("HUBUNGKAN");
                   layout.addView(connect);
 
-                  web = new WebView(this);
+                  WebView web = new WebView(this);
                   web.getSettings().setJavaScriptEnabled(true);
                   web.setWebViewClient(new WebViewClient());
-
-                  layout.addView(web, new LinearLayout.LayoutParams(
-                      -1, 0, 1
-                  ));
+                  layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));
 
                   setContentView(layout);
 
                   connect.setOnClickListener(v -> {
                       String url = address.getText().toString().trim();
                       if (!url.isEmpty()) {
-                          if (!url.startsWith("http://") &&
-                              !url.startsWith("https://")) {
-                              url = "http://" + url;
-                          }
+                          if (!url.startsWith("http")) url = "http://" + url;
                           web.loadUrl(url);
                       }
                   });
-              }
-
-              @Override
-              public void onBackPressed() {
-                  if (web.canGoBack()) {
-                      web.goBack();
-                  } else {
-                      super.onBackPressed();
-                  }
               }
           }
           EOF
 
       - name: Build APK
-        run: gradle assembleDebug
+        run: gradle --no-daemon assembleDebug
+
+      - name: Verify APK
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: KEPINZEAI-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          compression-level: 0
