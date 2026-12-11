@@ -1,0 +1,174 @@
+
+name: Build KEPINZEAI APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Create Android project
+        shell: bash
+        run: |
+          mkdir -p app/src/main/java/com/kepinzeai/dashboard
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "KEPINZEAI"
+          include(":app")
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.6.1' apply false
+          }
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.kepinzeai.dashboard'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.kepinzeai.dashboard'
+                  minSdk 23
+                  targetSdk 28
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:label="KEPINZEAI"
+                  android:usesCleartextTraffic="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/kepinzeai/dashboard/MainActivity.java <<'EOF'
+          package com.kepinzeai.dashboard;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.Button;
+          import android.widget.EditText;
+          import android.widget.LinearLayout;
+          import android.view.ViewGroup;
+          import android.graphics.Color;
+
+          public class MainActivity extends Activity {
+              WebView web;
+              EditText address;
+
+              @Override
+              public void onCreate(Bundle state) {
+                  super.onCreate(state);
+
+                  LinearLayout layout = new LinearLayout(this);
+                  layout.setOrientation(LinearLayout.VERTICAL);
+                  layout.setPadding(16, 16, 16, 16);
+                  layout.setBackgroundColor(Color.WHITE);
+
+                  address = new EditText(this);
+                  address.setSingleLine(true);
+                  address.setHint("Alamat dashboard, contoh http://100.x.x.x:3000");
+                  layout.addView(address, new LinearLayout.LayoutParams(
+                      -1, -2
+                  ));
+
+                  Button connect = new Button(this);
+                  connect.setText("HUBUNGKAN KE DASHBOARD");
+                  layout.addView(connect);
+
+                  web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.setWebViewClient(new WebViewClient());
+
+                  layout.addView(web, new LinearLayout.LayoutParams(
+                      -1, 0, 1
+                  ));
+
+                  setContentView(layout);
+
+                  connect.setOnClickListener(v -> {
+                      String url = address.getText().toString().trim();
+                      if (!url.isEmpty()) {
+                          if (!url.startsWith("http://") &&
+                              !url.startsWith("https://")) {
+                              url = "http://" + url;
+                          }
+                          web.loadUrl(url);
+                      }
+                  });
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (web.canGoBack()) {
+                      web.goBack();
+                  } else {
+                      super.onBackPressed();
+                  }
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KEPINZEAI-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
